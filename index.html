@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>לוח ניהול השקעות — גמל נט</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg:#f5f5f2;--bg2:#ffffff;--bg3:#f0f0ed;--bg4:#e8e8e4;
+    --border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.16);
+    --text:#1a1a18;--text2:#5a5a56;--text3:#9a9a96;
+    --accent:#2563eb;--accent2:#1d4ed8;
+    --blue:#2563eb;--gold:#b45309;--red:#dc2626;--green:#16a34a;
+    --font:Arial,sans-serif;--mono:'IBM Plex Mono',monospace;
+    --radius:10px;--radius-lg:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;font-size:16px;line-height:1.6;}
+  .header{display:flex;align-items:center;justify-content:space-between;padding:18px 32px;border-bottom:1px solid var(--border);background:var(--bg2);position:sticky;top:0;z-index:100;}
+  .header h1{font-size:20px;font-weight:600;}
+  .source-tag{font-size:13px;color:var(--text3);font-family:var(--mono);border:1px solid var(--border);padding:2px 7px;border-radius:4px;margin-right:10px;}
+  .header-nav{display:flex;gap:4px;}
+  .nav-btn{padding:7px 18px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:var(--font);font-size:15px;transition:all 0.15s;}
+  .nav-btn:hover{border-color:var(--border2);color:var(--text);}
+  .nav-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600;}
+  .last-updated{font-size:13px;color:var(--text3);font-family:var(--mono);display:flex;align-items:center;gap:5px;}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+  .main{padding:24px 32px;}
+  .page{display:none;}.page.active{display:block;}
+  .metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:24px;}
+  .metric{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;}
+  .metric .label{font-size:13px;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;font-family:var(--mono);}
+  .metric .val{font-size:26px;font-weight:600;font-family:var(--mono);letter-spacing:-1px;}
+  .metric .sub{font-size:13px;color:var(--text3);margin-top:3px;}
+  .pos{color:var(--green);}.neg{color:var(--red);}.neutral{color:var(--text2);}
+  .dashboard-grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start;}
+  .panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;}
+  .panel-header{padding:15px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+  .panel-title{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.8px;font-family:var(--mono);}
+  .panel-body{padding:14px 18px;}
+  .search-box{width:100%;padding:9px 13px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--font);font-size:15px;margin-bottom:12px;outline:none;transition:border-color 0.15s;text-align:right;}
+  .search-box:focus{border-color:var(--border2);}
+  .search-box::placeholder{color:var(--text3);}
+  .cat-pills{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px;}
+  .pill{padding:4px 11px;border-radius:20px;border:1px solid var(--border);font-size:13px;color:var(--text3);cursor:pointer;transition:all 0.15s;background:transparent;font-family:var(--font);}
+  .pill:hover{border-color:var(--border2);color:var(--text2);}
+  .pill.active{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600;}
+  .fund-scroll{max-height:500px;overflow-y:auto;padding-left:2px;}
+  .fund-scroll::-webkit-scrollbar{width:3px;}
+  .fund-scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+  .fund-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;transition:background 0.12s;user-select:none;margin-bottom:1px;border:1px solid transparent;}
+  .fund-row:hover{background:var(--bg3);}
+  .fund-row.in-portfolio{background:rgba(37,99,235,0.05);border-color:rgba(37,99,235,0.15);}
+  .fund-row.is-favorite{border-color:rgba(180,83,9,0.2);}
+  .chk{width:18px;height:18px;border:1.5px solid var(--border2);border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;transition:all 0.12s;}
+  .in-portfolio .chk{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+  .star-btn{width:22px;height:22px;flex-shrink:0;cursor:pointer;font-size:16px;color:var(--border2);transition:color 0.12s,transform 0.12s;background:none;border:none;display:flex;align-items:center;justify-content:center;padding:0;}
+  .star-btn:hover{color:var(--gold);transform:scale(1.2);}
+  .star-btn.starred{color:var(--gold);}
+  .fund-info{flex:1;min-width:0;}
+  .fund-name{font-size:14px;color:var(--text);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .fund-meta{font-size:12px;color:var(--text3);display:flex;align-items:center;gap:4px;margin-top:1px;flex-wrap:wrap;}
+  .fund-ret{font-size:14px;font-weight:600;font-family:var(--mono);flex-shrink:0;}
+  .rank-badge{font-size:11px;padding:1px 5px;border-radius:3px;font-family:var(--mono);display:inline-block;font-weight:600;}
+  .rank-1{background:rgba(180,83,9,0.1);color:var(--gold);}
+  .rank-top{background:rgba(37,99,235,0.1);color:var(--blue);}
+  .right-col{display:flex;flex-direction:column;gap:16px;}
+  .chart-controls{display:flex;gap:4px;}
+  .period-btn{padding:5px 13px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text3);cursor:pointer;font-family:var(--mono);font-size:13px;transition:all 0.12s;}
+  .period-btn:hover{border-color:var(--border2);color:var(--text2);}
+  .period-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700;}
+  .chart-legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;font-size:13px;color:var(--text3);}
+  .legend-item{display:flex;align-items:center;gap:5px;}
+  .legend-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0;}
+  .compare-table{width:100%;border-collapse:collapse;font-size:14px;}
+  .compare-table th{text-align:right;color:var(--text3);font-weight:400;font-size:13px;font-family:var(--mono);padding:8px 10px;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:0.5px;}
+  .compare-table td{padding:10px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
+  .compare-table tr:last-child td{border-bottom:none;}
+  .compare-table tr.top-row td{opacity:0.65;}
+  .rank-bar{height:5px;background:var(--bg4);border-radius:2px;margin-top:4px;width:80px;}
+  .rank-fill{height:100%;border-radius:2px;}
+  .fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;}
+  .fav-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;position:relative;overflow:hidden;transition:border-color 0.15s;}
+  .fav-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+  .fav-card.in-portfolio::before{background:var(--accent);}
+  .fav-card:not(.in-portfolio)::before{background:var(--border);}
+  .fav-card:hover{border-color:var(--border2);}
+  .fav-card-name{font-size:15px;font-weight:600;margin-bottom:3px;}
+  .fav-card-cat{font-size:13px;color:var(--text3);margin-bottom:14px;font-family:var(--mono);}
+  .fav-returns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+  .fav-ret{text-align:center;}
+  .fav-ret .r-label{font-size:11px;color:var(--text3);font-family:var(--mono);}
+  .fav-ret .r-val{font-size:17px;font-weight:600;font-family:var(--mono);}
+  .fav-actions{display:flex;gap:8px;margin-top:10px;}
+  .btn-sm{flex:1;padding:7px 10px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:var(--font);font-size:13px;transition:all 0.12s;text-align:center;}
+  .btn-sm:hover{border-color:var(--border2);color:var(--text);}
+  .btn-sm.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600;}
+  .btn-sm.primary:hover{background:var(--accent2);}
+  .btn-sm.danger{color:var(--red);border-color:rgba(220,38,38,0.2);}
+  .btn-sm.danger:hover{background:rgba(220,38,38,0.06);border-color:var(--red);}
+  .fav-empty{grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--text3);font-size:15px;}
+  .fav-empty .big{font-size:42px;margin-bottom:12px;}
+  .note-area{width:100%;padding:9px 13px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--font);font-size:13px;resize:vertical;outline:none;transition:border-color 0.15s;margin-top:8px;text-align:right;}
+  .note-area:focus{border-color:var(--border2);}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--text);border-radius:8px;padding:10px 20px;font-size:14px;color:var(--bg2);transition:transform 0.25s ease;z-index:999;pointer-events:none;}
+  .toast.show{transform:translateX(-50%) translateY(0);}
+  a{color:var(--blue);text-decoration:none;}a:hover{text-decoration:underline;}
+  @media(max-width:900px){.main{padding:16px;}.header{padding:14px 16px;}.metrics{grid-template-columns:repeat(2,1fr);}.dashboard-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="header">
+  <div style="display:flex;align-items:baseline;gap:8px;">
+    <h1>לוח השקעות</h1>
+    <span class="source-tag">gemel-net.co.il · 02/2026</span>
+  </div>
+  <div class="header-nav">
+    <button class="nav-btn active" onclick="showPage('dashboard',this)">דשבורד</button>
+    <button class="nav-btn" onclick="showPage('favorites',this)">מועדפים ⭐</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+  <div class="last-updated"><span class="dot" id="sync-dot"></span><span id="last-update-time">—</span></div>
+  <button class="nav-btn" onclick="showPage('settings',this)" id="settings-nav-btn" style="padding:7px 12px;">⚙️ הגדרות</button>
+</div>
+</div>
+
+<div class="main">
+  <div class="page active" id="page-dashboard">
+    <div class="metrics">
+      <div class="metric"><div class="label">קרנות בתיק</div><div class="val neutral" id="m-count">0</div><div class="sub">נבחרו</div></div>
+      <div class="metric"><div class="label">תשואה ממוצעת 1Y</div><div class="val" id="m-1y">—</div><div class="sub" id="m-1y-vs"></div></div>
+      <div class="metric"><div class="label">תשואה ממוצעת 3Y</div><div class="val" id="m-3y">—</div><div class="sub" id="m-3y-vs"></div></div>
+      <div class="metric"><div class="label">מובילת תיק (1Y)</div><div class="val" id="m-best" style="font-size:15px;line-height:1.4">—</div><div class="sub pos" id="m-best-r"></div></div>
+      <div class="metric"><div class="label">מועדפים שמורים</div><div class="val neutral" id="m-favs">0</div><div class="sub">כוכבים</div></div>
+    </div>
+    <div class="dashboard-grid">
+      <div class="panel" style="position:sticky;top:72px;">
+        <div class="panel-header">
+          <span class="panel-title">מסלולים</span>
+          <span style="font-size:13px;color:var(--text3);font-family:var(--mono);" id="fund-count-badge"></span>
+        </div>
+        <div class="panel-body">
+          <input class="search-box" type="text" id="search" placeholder="חיפוש קרן, חברה, מסלול..." oninput="renderList()">
+          <div class="cat-pills" id="cat-pills"></div>
+          <div class="fund-scroll" id="fund-list"></div>
+          <div style="margin-top:10px;font-size:13px;color:var(--text3);padding-top:8px;border-top:1px solid var(--border);">
+            נתונים אמיתיים מ-<a href="https://gemel-net.co.il" target="_blank">gemel-net.co.il</a> · 02/2026
+          </div>
+        </div>
+      </div>
+      <div class="right-col">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">ביצועים לאורך זמן</span>
+            <div class="chart-controls">
+              <button class="period-btn active" onclick="setPeriod('1y',this)">1Y</button>
+              <button class="period-btn" onclick="setPeriod('3y',this)">3Y</button>
+              <button class="period-btn" onclick="setPeriod('5y',this)">5Y</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div id="chart-legend" class="chart-legend"></div>
+            <div style="position:relative;height:230px;"><canvas id="perfChart" role="img" aria-label="גרף ביצועי קרנות לאורך זמן"></canvas></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><span class="panel-title">תיק מול מובילי קטגוריה</span></div>
+          <div class="panel-body" style="padding:0;">
+            <table class="compare-table">
+              <thead><tr><th>קרן</th><th>סוג</th><th>מסלול</th><th>1Y</th><th>3Y</th><th>דירוג במסלול</th><th></th></tr></thead>
+              <tbody id="compare-body"><tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text3);">בחר קרנות מהרשימה לצפייה בהשוואה</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-favorites">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <div>
+        <h2 style="font-size:20px;font-weight:600;margin-bottom:4px;">הקרנות המועדפות שלי</h2>
+        <p style="font-size:13px;color:var(--text3);">סמן קרנות עם ★ מהדשבורד. שינויים נשמרים אוטומטית.</p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-sm" onclick="addAllFavsToPortfolio()">הוסף הכל לתיק</button>
+        <button class="btn-sm danger" onclick="clearFavorites()">נקה מועדפים</button>
+      </div>
+    </div>
+    <div class="fav-grid" id="fav-grid"></div>
+  </div>
+</div>
+
+  <!-- SETTINGS PAGE -->
+  <div class="page" id="page-settings">
+    <div style="max-width:560px;margin:0 auto;">
+      <h2 style="font-size:20px;font-weight:600;margin-bottom:6px;">הגדרות סנכרון</h2>
+      <p style="font-size:14px;color:var(--text3);margin-bottom:24px;">הנתונים שלך (מועדפים, תיק, הערות) נשמרים ב-GitHub Gist הפרטי שלך ומסונכרנים בין כל המכשירים.</p>
+
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-header"><span class="panel-title">חיבור ל-GitHub</span></div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <label style="font-size:14px;font-weight:500;display:block;margin-bottom:6px;">GitHub Personal Access Token</label>
+            <p style="font-size:12px;color:var(--text3);margin-bottom:8px;">צור token ב-GitHub → Settings → Developer Settings → Personal Access Tokens → Tokens (classic) עם הרשאת <code style="background:var(--bg3);padding:1px 5px;border-radius:3px;">gist</code></p>
+            <input type="password" id="gh-token" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" style="width:100%;padding:9px 13px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);font-family:var(--mono);font-size:14px;outline:none;color:var(--text);" oninput="document.getElementById('gh-token').style.borderColor='var(--border)'">
+          </div>
+          <div>
+            <label style="font-size:14px;font-weight:500;display:block;margin-bottom:6px;">Gist ID (אופציונלי)</label>
+            <p style="font-size:12px;color:var(--text3);margin-bottom:8px;">השאר ריק ליצירת Gist חדש אוטומטית. אם כבר יש לך Gist — הכנס את ה-ID שלו.</p>
+            <input type="text" id="gh-gist-id" placeholder="abc123def456..." style="width:100%;padding:9px 13px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);font-family:var(--mono);font-size:14px;outline:none;color:var(--text);">
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-sm primary" onclick="connectGist()" style="flex:none;padding:9px 20px;">התחבר ושמור</button>
+            <button class="btn-sm" onclick="syncFromGist()" style="flex:none;padding:9px 20px;">↓ טען מ-Gist</button>
+            <button class="btn-sm" onclick="syncToGist()" style="flex:none;padding:9px 20px;">↑ שמור ל-Gist</button>
+          </div>
+          <div id="sync-status" style="font-size:13px;color:var(--text3);min-height:20px;"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-header"><span class="panel-title">ייצוא / ייבוא מקומי</span></div>
+        <div class="panel-body" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-sm" onclick="exportData()" style="flex:none;">⬇ ייצוא JSON</button>
+          <label class="btn-sm" style="flex:none;cursor:pointer;">⬆ ייבוא JSON<input type="file" accept=".json" onchange="importData(event)" style="display:none;"></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">סטטוס</span></div>
+        <div class="panel-body" style="font-size:13px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text3);">קרנות בתיק</span><span id="st-portfolio" style="font-family:var(--mono);font-weight:500;">—</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text3);">מועדפים</span><span id="st-favorites" style="font-family:var(--mono);font-weight:500;">—</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text3);">Gist ID</span><span id="st-gist" style="font-family:var(--mono);font-size:12px;color:var(--text3);">לא מחובר</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text3);">סנכרון אחרון</span><span id="st-synced" style="font-family:var(--mono);font-size:12px;">—</span></div>
+          <div style="margin-top:4px;">
+            <a id="st-gist-link" href="#" target="_blank" style="font-size:12px;display:none;">פתח Gist ↗</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const RAW=[
+  // קרן השתלמות – כללי
+  {id:101,name:"הראל קהש כללי",m:"הראל",cat:"קרן השתלמות",track:"כללי",r1y:17.07,r3y:40.30,r5y:47.96,rYTD:3.20,r1m:0.75},
+  {id:102,name:"כלל קהש כללי",m:"כלל",cat:"קרן השתלמות",track:"כללי",r1y:19.37,r3y:46.03,r5y:51.32,rYTD:3.67,r1m:0.98},
+  {id:103,name:"מגדל קהש כללי",m:"מגדל",cat:"קרן השתלמות",track:"כללי",r1y:16.80,r3y:43.26,r5y:50.83,rYTD:2.83,r1m:0.62},
+  {id:104,name:"מנורה קהש כללי",m:"מנורה",cat:"קרן השתלמות",track:"כללי",r1y:18.64,r3y:44.85,r5y:49.92,rYTD:3.13,r1m:0.85},
+  {id:105,name:"מיטב קהש כללי",m:"מיטב",cat:"קרן השתלמות",track:"כללי",r1y:16.96,r3y:46.65,r5y:54.44,rYTD:2.79,r1m:0.73},
+  {id:106,name:"אנליסט קהש כללי",m:"אנליסט",cat:"קרן השתלמות",track:"כללי",r1y:14.85,r3y:49.98,r5y:56.67,rYTD:1.92,r1m:0.19},
+  {id:107,name:"הפניקס קהש כללי",m:"הפניקס",cat:"קרן השתלמות",track:"כללי",r1y:17.28,r3y:46.39,r5y:51.86,rYTD:2.64,r1m:0.54},
+  {id:108,name:"אלטשולר קהש כללי",m:"אלטשולר שחם",cat:"קרן השתלמות",track:"כללי",r1y:14.11,r3y:39.27,r5y:35.97,rYTD:1.62,r1m:-0.03},
+  {id:109,name:"ילין לפידות קהש כללי",m:"ילין לפידות",cat:"קרן השתלמות",track:"כללי",r1y:13.95,r3y:44.72,r5y:50.82,rYTD:1.87,r1m:0.46},
+  {id:110,name:"מיטב קהש כללי (481)",m:"מיטב",cat:"קרן השתלמות",track:"כללי",r1y:6.50,r3y:33.97,r5y:36.32,rYTD:-0.02,r1m:0.44},
+  // קרן השתלמות – S&P500
+  {id:201,name:"מור קהש S&P500",m:"מור",cat:"קרן השתלמות",track:"S&P500",r1y:3.83,r3y:52.72,r5y:72.54,rYTD:-1.50,r1m:0.23},
+  {id:202,name:"מיטב קהש S&P500",m:"מיטב",cat:"קרן השתלמות",track:"S&P500",r1y:4.13,r3y:53.89,r5y:80.38,rYTD:-1.40,r1m:0.01},
+  {id:203,name:"הפניקס קהש S&P500",m:"הפניקס",cat:"קרן השתלמות",track:"S&P500",r1y:3.91,r3y:52.20,r5y:81.87,rYTD:-1.62,r1m:0.16},
+  {id:204,name:"כלל קהש S&P500",m:"כלל",cat:"קרן השתלמות",track:"S&P500",r1y:3.15,r3y:51.41,r5y:78.91,rYTD:-1.67,r1m:0.38},
+  {id:205,name:"הראל קהש S&P500",m:"הראל",cat:"קרן השתלמות",track:"S&P500",r1y:3.53,r3y:52.54,r5y:0,rYTD:-1.50,r1m:0.12},
+  {id:206,name:"אנליסט קהש S&P500",m:"אנליסט",cat:"קרן השתלמות",track:"S&P500",r1y:3.18,r3y:51.88,r5y:0,rYTD:-1.54,r1m:0.33},
+  {id:207,name:"מנורה קהש S&P500",m:"מנורה",cat:"קרן השתלמות",track:"S&P500",r1y:3.55,r3y:51.23,r5y:0,rYTD:-1.61,r1m:0.24},
+  {id:208,name:"מגדל קהש S&P500",m:"מגדל",cat:"קרן השתלמות",track:"S&P500",r1y:2.97,r3y:0,r5y:0,rYTD:-1.96,r1m:0.36},
+  {id:209,name:"ילין לפידות קהש S&P500",m:"ילין לפידות",cat:"קרן השתלמות",track:"S&P500",r1y:3.32,r3y:0,r5y:0,rYTD:-1.86,r1m:0.11},
+  {id:210,name:"אלטשולר קהש S&P500",m:"אלטשולר שחם",cat:"קרן השתלמות",track:"S&P500",r1y:3.11,r3y:0,r5y:0,rYTD:-1.78,r1m:0.57},
+  // קרן השתלמות – מניות
+  {id:301,name:"הראל קהש מניות",m:"הראל",cat:"קרן השתלמות",track:"מניות",r1y:32.13,r3y:80.19,r5y:90.15,rYTD:6.14,r1m:1.03},
+  {id:302,name:"מגדל קהש מניות",m:"מגדל",cat:"קרן השתלמות",track:"מניות",r1y:30.87,r3y:84.13,r5y:89.55,rYTD:5.86,r1m:1.07},
+  {id:303,name:"מיטב קהש מניות",m:"מיטב",cat:"קרן השתלמות",track:"מניות",r1y:31.24,r3y:85.53,r5y:89.37,rYTD:5.45,r1m:1.11},
+  {id:304,name:"אנליסט קהש מניות",m:"אנליסט",cat:"קרן השתלמות",track:"מניות",r1y:23.37,r3y:85.02,r5y:90.89,rYTD:3.61,r1m:0.29},
+  {id:305,name:"הפניקס קהש מניות",m:"הפניקס",cat:"קרן השתלמות",track:"מניות",r1y:29.72,r3y:82.21,r5y:86.35,rYTD:5.25,r1m:0.65},
+  {id:306,name:"מנורה קהש מניות",m:"מנורה",cat:"קרן השתלמות",track:"מניות",r1y:32.94,r3y:84.24,r5y:87.02,rYTD:5.64,r1m:1.01},
+  {id:307,name:"כלל קהש מניות",m:"כלל",cat:"קרן השתלמות",track:"מניות",r1y:33.70,r3y:81.74,r5y:80.00,rYTD:7.00,r1m:1.51},
+  {id:308,name:"אלטשולר קהש מניות",m:"אלטשולר שחם",cat:"קרן השתלמות",track:"מניות",r1y:24.02,r3y:69.81,r5y:57.61,rYTD:2.37,r1m:-0.53},
+  {id:309,name:"אינפיניטי קהש מניות",m:"אינפיניטי",cat:"קרן השתלמות",track:"מניות",r1y:28.56,r3y:88.21,r5y:106.46,rYTD:4.55,r1m:0.44},
+  {id:310,name:"ילין לפידות קהש מניות",m:"ילין לפידות",cat:"קרן השתלמות",track:"מניות",r1y:24.81,r3y:81.72,r5y:94.65,rYTD:3.62,r1m:0.76},
+  // קרן השתלמות – הלכה
+  {id:401,name:"הראל קהש הלכה",m:"הראל",cat:"קרן השתלמות",track:"הלכה",r1y:18.36,r3y:44.43,r5y:46.68,rYTD:4.17,r1m:1.23},
+  {id:402,name:"מיטב קהש הלכה",m:"מיטב",cat:"קרן השתלמות",track:"הלכה",r1y:15.89,r3y:42.32,r5y:43.31,rYTD:2.72,r1m:0.53},
+  {id:403,name:"כלל קהש הלכה",m:"כלל",cat:"קרן השתלמות",track:"הלכה",r1y:17.76,r3y:43.53,r5y:42.30,rYTD:3.52,r1m:0.77},
+  {id:404,name:"מגדל קהש הלכה",m:"מגדל",cat:"קרן השתלמות",track:"הלכה",r1y:16.38,r3y:43.99,r5y:43.64,rYTD:3.08,r1m:0.95},
+  {id:405,name:"הפניקס קהש הלכה",m:"הפניקס",cat:"קרן השתלמות",track:"הלכה",r1y:16.61,r3y:46.22,r5y:46.89,rYTD:3.17,r1m:0.99},
+  {id:406,name:"אלטשולר קהש הלכה",m:"אלטשולר שחם",cat:"קרן השתלמות",track:"הלכה",r1y:14.08,r3y:39.53,r5y:33.78,rYTD:1.69,r1m:-0.15},
+  {id:407,name:"מנורה קהש הלכה",m:"מנורה",cat:"קרן השתלמות",track:"הלכה",r1y:14.95,r3y:33.86,r5y:0,rYTD:3.01,r1m:0.82},
+  // קרן השתלמות – שיקלי
+  {id:501,name:"הפניקס קהש שיקלי",m:"הפניקס",cat:"קרן השתלמות",track:"שיקלי",r1y:4.67,r3y:14.17,r5y:14.98,rYTD:0.69,r1m:0.39},
+  {id:502,name:"מגדל קהש שיקלי",m:"מגדל",cat:"קרן השתלמות",track:"שיקלי",r1y:4.66,r3y:14.23,r5y:13.94,rYTD:0.59,r1m:0.20},
+  {id:503,name:"מנורה קהש שיקלי",m:"מנורה",cat:"קרן השתלמות",track:"שיקלי",r1y:4.34,r3y:14.06,r5y:13.94,rYTD:0.64,r1m:0.30},
+  {id:504,name:"כלל קהש שיקלי",m:"כלל",cat:"קרן השתלמות",track:"שיקלי",r1y:5.01,r3y:15.80,r5y:17.18,rYTD:0.86,r1m:0.41},
+  {id:505,name:"מיטב קהש שיקלי",m:"מיטב",cat:"קרן השתלמות",track:"שיקלי",r1y:4.51,r3y:14.55,r5y:14.89,rYTD:0.65,r1m:0.28},
+  {id:506,name:"אלטשולר קהש שיקלי",m:"אלטשולר שחם",cat:"קרן השתלמות",track:"שיקלי",r1y:5.15,r3y:15.21,r5y:16.83,rYTD:0.84,r1m:0.30},
+  {id:507,name:"אנליסט קהש שיקלי",m:"אנליסט",cat:"קרן השתלמות",track:"שיקלי",r1y:4.43,r3y:14.14,r5y:14.53,rYTD:0.70,r1m:0.31},
+  {id:508,name:"מור קהש שיקלי",m:"מור",cat:"קרן השתלמות",track:"שיקלי",r1y:4.41,r3y:13.57,r5y:15.25,rYTD:0.68,r1m:0.29},
+  {id:509,name:"הראל קהש שיקלי",m:"הראל",cat:"קרן השתלמות",track:"שיקלי",r1y:4.54,r3y:0,r5y:0,rYTD:0.67,r1m:0.30},
+  // קופת גמל – מניות
+  {id:1001,name:"כלל גמל מניות",m:"כלל",cat:"קופת גמל",track:"מניות",r1y:33.76,r3y:82.11,r5y:82.11,rYTD:7.09,r1m:1.58},
+  {id:1002,name:"הראל גמל מניות",m:"הראל",cat:"קופת גמל",track:"מניות",r1y:32.21,r3y:79.56,r5y:88.63,rYTD:6.14,r1m:1.03},
+  {id:1003,name:"אנליסט גמל מניות",m:"אנליסט",cat:"קופת גמל",track:"מניות",r1y:22.92,r3y:84.17,r5y:89.57,rYTD:3.60,r1m:0.31},
+  {id:1004,name:"מגדל גמל מניות",m:"מגדל",cat:"קופת גמל",track:"מניות",r1y:31.48,r3y:84.82,r5y:90.07,rYTD:5.96,r1m:1.08},
+  {id:1005,name:"מיטב גמל מניות",m:"מיטב",cat:"קופת גמל",track:"מניות",r1y:31.13,r3y:85.31,r5y:89.56,rYTD:5.44,r1m:1.10},
+  {id:1006,name:"הפניקס גמל מניות",m:"הפניקס",cat:"קופת גמל",track:"מניות",r1y:29.55,r3y:82.91,r5y:86.90,rYTD:5.26,r1m:0.58},
+  {id:1007,name:"ילין לפידות גמל מניות",m:"ילין לפידות",cat:"קופת גמל",track:"מניות",r1y:24.88,r3y:82.11,r5y:98.41,rYTD:3.66,r1m:0.85},
+  {id:1008,name:"מנורה גמל מניות",m:"מנורה",cat:"קופת גמל",track:"מניות",r1y:32.88,r3y:84.82,r5y:88.09,rYTD:5.75,r1m:1.06},
+  {id:1009,name:"אלטשולר גמל מניות",m:"אלטשולר שחם",cat:"קופת גמל",track:"מניות",r1y:12.33,r3y:59.32,r5y:57.54,rYTD:-0.07,r1m:-0.81},
+  {id:1010,name:"מור גמל מניות",m:"מור",cat:"קופת גמל",track:"מניות",r1y:16.69,r3y:0,r5y:0,rYTD:5.89,r1m:1.12},
+  // קופת גמל – כללי
+  {id:1101,name:"מיטב גמל כללי",m:"מיטב",cat:"קופת גמל",track:"כללי",r1y:19.61,r3y:52.99,r5y:59.41,rYTD:3.28,r1m:0.75},
+  {id:1102,name:"אינפיניטי גמל כללי",m:"אינפיניטי",cat:"קופת גמל",track:"כללי",r1y:18.13,r3y:61.24,r5y:58.95,rYTD:3.20,r1m:0.65},
+  {id:1103,name:"כלל גמל כללי",m:"כלל",cat:"קופת גמל",track:"כללי",r1y:21.43,r3y:50.87,r5y:54.32,rYTD:4.13,r1m:1.05},
+  {id:1104,name:"אנליסט גמל כללי",m:"אנליסט",cat:"קופת גמל",track:"כללי",r1y:17.46,r3y:59.45,r5y:63.81,rYTD:2.34,r1m:0.15},
+  {id:1105,name:"הראל גמל כללי",m:"הראל",cat:"קופת גמל",track:"כללי",r1y:19.81,r3y:46.18,r5y:53.45,rYTD:3.72,r1m:0.75},
+  {id:1106,name:"מגדל גמל כללי",m:"מגדל",cat:"קופת גמל",track:"כללי",r1y:19.76,r3y:51.34,r5y:55.87,rYTD:3.49,r1m:0.68},
+  {id:1107,name:"מנורה גמל כללי",m:"מנורה",cat:"קופת גמל",track:"כללי",r1y:21.51,r3y:52.86,r5y:55.55,rYTD:3.77,r1m:0.86},
+  {id:1108,name:"הפניקס גמל כללי",m:"הפניקס",cat:"קופת גמל",track:"כללי",r1y:20.59,r3y:52.95,r5y:53.09,rYTD:3.25,r1m:0.61},
+  {id:1109,name:"ילין לפידות גמל כללי",m:"ילין לפידות",cat:"קופת גמל",track:"כללי",r1y:16.08,r3y:50.79,r5y:57.66,rYTD:2.24,r1m:0.53},
+  {id:1110,name:"אלטשולר גמל כללי",m:"אלטשולר שחם",cat:"קופת גמל",track:"כללי",r1y:16.77,r3y:45.64,r5y:40.24,rYTD:1.86,r1m:-0.22},
+  // קופת גמל – S&P500
+  {id:1201,name:"מור גמל S&P500",m:"מור",cat:"קופת גמל",track:"S&P500",r1y:3.83,r3y:53.01,r5y:73.18,rYTD:-1.54,r1m:0.17},
+  {id:1202,name:"מיטב גמל S&P500",m:"מיטב",cat:"קופת גמל",track:"S&P500",r1y:4.20,r3y:54.05,r5y:80.30,rYTD:-1.39,r1m:0.02},
+  {id:1203,name:"הפניקס גמל S&P500",m:"הפניקס",cat:"קופת גמל",track:"S&P500",r1y:3.92,r3y:52.35,r5y:81.85,rYTD:-1.63,r1m:0.15},
+  {id:1204,name:"כלל גמל S&P500",m:"כלל",cat:"קופת גמל",track:"S&P500",r1y:3.15,r3y:51.47,r5y:78.93,rYTD:-1.67,r1m:0.38},
+  {id:1205,name:"הראל גמל S&P500",m:"הראל",cat:"קופת גמל",track:"S&P500",r1y:3.53,r3y:52.54,r5y:0,rYTD:-1.51,r1m:0.12},
+  {id:1206,name:"מגדל גמל S&P500",m:"מגדל",cat:"קופת גמל",track:"S&P500",r1y:2.99,r3y:51.86,r5y:0,rYTD:-1.96,r1m:0.36},
+  {id:1207,name:"אנליסט גמל S&P500",m:"אנליסט",cat:"קופת גמל",track:"S&P500",r1y:3.18,r3y:51.28,r5y:0,rYTD:-1.56,r1m:0.31},
+  {id:1208,name:"מנורה גמל S&P500",m:"מנורה",cat:"קופת גמל",track:"S&P500",r1y:3.59,r3y:51.56,r5y:0,rYTD:-1.60,r1m:0.25},
+  // קופת גמל – אג"ח
+  {id:1301,name:"מיטב גמל אג\"ח",m:"מיטב",cat:"קופת גמל",track:'אג"ח',r1y:6.77,r3y:20.83,r5y:25.64,rYTD:0.82,r1m:0.32},
+  {id:1302,name:"אינפיניטי גמל אג\"ח",m:"אינפיניטי",cat:"קופת גמל",track:'אג"ח',r1y:7.62,r3y:24.20,r5y:20.76,rYTD:1.11,r1m:0.35},
+  {id:1303,name:"ילין לפידות גמל אג\"ח",m:"ילין לפידות",cat:"קופת גמל",track:'אג"ח',r1y:6.44,r3y:18.69,r5y:18.77,rYTD:0.88,r1m:0.34},
+  {id:1304,name:"הראל גמל אג\"ח",m:"הראל",cat:"קופת גמל",track:'אג"ח',r1y:6.98,r3y:18.67,r5y:16.09,rYTD:1.01,r1m:0.44},
+  {id:1305,name:"כלל גמל אג\"ח",m:"כלל",cat:"קופת גמל",track:'אג"ח',r1y:6.21,r3y:19.89,r5y:16.08,rYTD:0.73,r1m:0.15},
+  {id:1306,name:"הפניקס גמל אג\"ח",m:"הפניקס",cat:"קופת גמל",track:'אג"ח',r1y:5.33,r3y:18.29,r5y:16.20,rYTD:0.41,r1m:0.20},
+  {id:1307,name:"אנליסט גמל אג\"ח",m:"אנליסט",cat:"קופת גמל",track:'אג"ח',r1y:6.34,r3y:18.60,r5y:15.05,rYTD:1.09,r1m:0.42},
+  // קרן פנסיה – מניות
+  {id:2001,name:"מיטב פנסיה פאסיבי מניות",m:"מיטב",cat:"קרן פנסיה",track:"מניות",r1y:19.31,r3y:79.90,r5y:91.64,rYTD:0.75,r1m:-1.77},
+  {id:2002,name:"מנורה פנסיה מניות",m:"מנורה",cat:"קרן פנסיה",track:"מניות",r1y:25.30,r3y:67.06,r5y:82.91,rYTD:4.28,r1m:0.89},
+  {id:2003,name:"מיטב פנסיה מניות",m:"מיטב",cat:"קרן פנסיה",track:"מניות",r1y:23.36,r3y:64.72,r5y:78.11,rYTD:3.98,r1m:0.86},
+  {id:2004,name:"מגדל פנסיה מניות",m:"מגדל",cat:"קרן פנסיה",track:"מניות",r1y:23.39,r3y:66.05,r5y:78.71,rYTD:4.47,r1m:1.14},
+  {id:2005,name:"הראל פנסיה מניות",m:"הראל",cat:"קרן פנסיה",track:"מניות",r1y:23.74,r3y:61.42,r5y:77.43,rYTD:4.36,r1m:0.83},
+  {id:2006,name:"הפניקס פנסיה מניות",m:"הפניקס",cat:"קרן פנסיה",track:"מניות",r1y:23.41,r3y:66.03,r5y:77.42,rYTD:4.10,r1m:0.70},
+  {id:2007,name:"כלל פנסיה מניות",m:"כלל",cat:"קרן פנסיה",track:"מניות",r1y:24.70,r3y:63.50,r5y:73.40,rYTD:5.28,r1m:1.52},
+  {id:2008,name:"אלטשולר פנסיה מניות",m:"אלטשולר שחם",cat:"קרן פנסיה",track:"מניות",r1y:19.38,r3y:58.74,r5y:57.93,rYTD:1.88,r1m:-0.44},
+  // קרן פנסיה – לבני 50 ומטה
+  {id:2101,name:"מנורה פנסיה יעד 2040",m:"מנורה",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:18.80,r3y:47.34,r5y:62.56,rYTD:3.08,r1m:0.72},
+  {id:2102,name:"מיטב פנסיה 50-",m:"מיטב",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:19.55,r3y:54.46,r5y:69.63,rYTD:3.23,r1m:0.76},
+  {id:2103,name:"מנורה פנסיה יעד 2050",m:"מנורה",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:20.65,r3y:51.49,r5y:67.70,rYTD:3.50,r1m:0.81},
+  {id:2104,name:"מגדל פנסיה 50-",m:"מגדל",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:19.49,r3y:52.16,r5y:65.42,rYTD:3.62,r1m:0.98},
+  {id:2105,name:"מנורה פנסיה יעד 2060",m:"מנורה",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:22.23,r3y:55.30,r5y:69.94,rYTD:3.75,r1m:0.90},
+  {id:2106,name:"כלל פנסיה 50-",m:"כלל",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:21.20,r3y:53.20,r5y:67.38,rYTD:4.21,r1m:1.28},
+  {id:2107,name:"אלטשולר פנסיה 50-",m:"אלטשולר שחם",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:16.92,r3y:49.90,r5y:52.27,rYTD:1.64,r1m:-0.24},
+  {id:2108,name:"הראל פנסיה 50-",m:"הראל",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:19.65,r3y:46.80,r5y:61.87,rYTD:3.65,r1m:0.73},
+  {id:2109,name:"הפניקס פנסיה 50-",m:"הפניקס",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:19.49,r3y:55.45,r5y:72.75,rYTD:3.08,r1m:0.59},
+  {id:2110,name:"מור פנסיה 50-",m:"מור",cat:"קרן פנסיה",track:"לבני 50 ומטה",r1y:20.07,r3y:59.89,r5y:0,rYTD:4.70,r1m:1.62},
+  // קרן פנסיה – 50-60
+  {id:2201,name:"כלל פנסיה 50-60",m:"כלל",cat:"קרן פנסיה",track:"50-60",r1y:17.76,r3y:46.82,r5y:54.58,rYTD:3.36,r1m:0.79},
+  {id:2202,name:"מגדל פנסיה 50-60",m:"מגדל",cat:"קרן פנסיה",track:"50-60",r1y:17.01,r3y:47.30,r5y:57.45,rYTD:3.08,r1m:0.87},
+  {id:2203,name:"מיטב פנסיה 50-60",m:"מיטב",cat:"קרן פנסיה",track:"50-60",r1y:16.70,r3y:45.97,r5y:55.38,rYTD:2.88,r1m:0.62},
+  {id:2204,name:"הראל פנסיה 50-60",m:"הראל",cat:"קרן פנסיה",track:"50-60",r1y:18.77,r3y:49.13,r5y:60.47,rYTD:4.06,r1m:1.14},
+  {id:2205,name:"מנורה פנסיה 50-60",m:"מנורה",cat:"קרן פנסיה",track:"50-60",r1y:16.73,r3y:41.82,r5y:46.12,rYTD:3.12,r1m:0.79},
+  {id:2206,name:"הפניקס פנסיה 50-60",m:"הפניקס",cat:"קרן פנסיה",track:"50-60",r1y:17.35,r3y:48.26,r5y:59.40,rYTD:3.20,r1m:0.91},
+  {id:2207,name:"אלטשולר פנסיה 50-60",m:"אלטשולר שחם",cat:"קרן פנסיה",track:"50-60",r1y:14.00,r3y:43.37,r5y:45.31,rYTD:1.42,r1m:-0.25},
+  // קרן פנסיה – 60+
+  {id:2301,name:"מגדל פנסיה 60+",m:"מגדל",cat:"קרן פנסיה",track:"60+",r1y:16.79,r3y:46.34,r5y:58.17,rYTD:2.99,r1m:0.85},
+  {id:2302,name:"כלל פנסיה 60+",m:"כלל",cat:"קרן פנסיה",track:"60+",r1y:18.28,r3y:47.47,r5y:59.72,rYTD:3.65,r1m:1.09},
+  {id:2303,name:"אלטשולר פנסיה 60+",m:"אלטשולר שחם",cat:"קרן פנסיה",track:"60+",r1y:14.96,r3y:45.28,r5y:47.76,rYTD:1.46,r1m:-0.21},
+  {id:2304,name:"הראל פנסיה 60+",m:"הראל",cat:"קרן פנסיה",track:"60+",r1y:16.93,r3y:41.93,r5y:55.66,rYTD:3.15,r1m:0.66},
+  {id:2305,name:"מיטב פנסיה 60+",m:"מיטב",cat:"קרן פנסיה",track:"60+",r1y:17.24,r3y:49.01,r5y:65.23,rYTD:2.76,r1m:0.67},
+  {id:2306,name:"הפניקס פנסיה 60+",m:"הפניקס",cat:"קרן פנסיה",track:"60+",r1y:17.41,r3y:49.91,r5y:63.28,rYTD:2.92,r1m:0.68},
+  {id:2307,name:"מור פנסיה 60+",m:"מור",cat:"קרן פנסיה",track:"60+",r1y:16.57,r3y:51.98,r5y:0,rYTD:3.63,r1m:1.27},
+  {id:2308,name:"אינפיניטי פנסיה 60+",m:"אינפיניטי",cat:"קרן פנסיה",track:"60+",r1y:16.63,r3y:53.82,r5y:0,rYTD:3.05,r1m:1.00},
+  // פוליסת ביטוח – כללי
+  {id:3001,name:"הפניקס פוליסה כללי",m:"הפניקס",cat:"פוליסת ביטוח",track:"כללי",r1y:16.16,r3y:45.13,r5y:53.85,rYTD:2.61,r1m:0.62},
+  {id:3002,name:"הכשרה פוליסה כללי",m:"הכשרה",cat:"פוליסת ביטוח",track:"כללי",r1y:14.66,r3y:39.64,r5y:43.90,rYTD:2.16,r1m:0.25},
+  {id:3003,name:"הראל פוליסה כללי",m:"הראל",cat:"פוליסת ביטוח",track:"כללי",r1y:16.49,r3y:38.99,r5y:46.85,rYTD:3.18,r1m:0.73},
+  {id:3004,name:"כלל פוליסה כללי",m:"כלל",cat:"פוליסת ביטוח",track:"כללי",r1y:18.85,r3y:44.78,r5y:49.99,rYTD:3.81,r1m:1.22},
+  {id:3005,name:"איילון פוליסה כללי",m:"איילון",cat:"פוליסת ביטוח",track:"כללי",r1y:21.27,r3y:52.81,r5y:57.24,rYTD:4.26,r1m:1.26},
+  {id:3006,name:"מיטב פוליסה כללי",m:"מיטב",cat:"פוליסת ביטוח",track:"כללי",r1y:16.16,r3y:49.13,r5y:52.26,rYTD:2.56,r1m:0.58},
+  {id:3007,name:"מנורה פוליסה כללי",m:"מנורה",cat:"פוליסת ביטוח",track:"כללי",r1y:15.92,r3y:45.20,r5y:50.04,rYTD:3.22,r1m:0.78},
+  {id:3008,name:"ילין לפידות פוליסה כללי",m:"ילין לפידות",cat:"פוליסת ביטוח",track:"כללי",r1y:13.77,r3y:41.21,r5y:45.30,rYTD:2.19,r1m:0.49},
+  // פוליסת ביטוח – מניות
+  {id:3101,name:"כלל פוליסה מניות",m:"כלל",cat:"פוליסת ביטוח",track:"מניות",r1y:34.04,r3y:83.07,r5y:82.73,rYTD:7.27,r1m:1.99},
+  {id:3102,name:"מנורה פוליסה מניות",m:"מנורה",cat:"פוליסת ביטוח",track:"מניות",r1y:32.78,r3y:84.06,r5y:87.94,rYTD:5.75,r1m:0.99},
+  {id:3103,name:"מגדל פוליסה מניות",m:"מגדל",cat:"פוליסת ביטוח",track:"מניות",r1y:30.40,r3y:84.85,r5y:90.33,rYTD:5.86,r1m:1.47},
+  {id:3104,name:"הראל פוליסה מניות",m:"הראל",cat:"פוליסת ביטוח",track:"מניות",r1y:32.52,r3y:80.02,r5y:89.75,rYTD:6.13,r1m:1.05},
+  {id:3105,name:"איילון פוליסה מניות",m:"איילון",cat:"פוליסת ביטוח",track:"מניות",r1y:36.45,r3y:93.34,r5y:98.66,rYTD:7.67,r1m:2.05},
+  {id:3106,name:"הכשרה–ילין פוליסה מניות",m:"הכשרה–ילין",cat:"פוליסת ביטוח",track:"מניות",r1y:23.68,r3y:75.27,r5y:88.22,rYTD:3.61,r1m:0.94},
+  {id:3107,name:"הכשרה–אלטשולר פוליסה מניות",m:"הכשרה–אלטשולר",cat:"פוליסת ביטוח",track:"מניות",r1y:22.25,r3y:68.10,r5y:56.83,rYTD:2.01,r1m:-0.63},
+  {id:3108,name:"הכשרה פוליסה מניות",m:"הכשרה",cat:"פוליסת ביטוח",track:"מניות",r1y:25.84,r3y:75.28,r5y:72.80,rYTD:3.94,r1m:0.45},
+  // פוליסת ביטוח – S&P500
+  {id:3201,name:"הפניקס פוליסה S&P500",m:"הפניקס",cat:"פוליסת ביטוח",track:"S&P500",r1y:1.81,r3y:52.28,r5y:81.93,rYTD:-1.63,r1m:0.14},
+  {id:3202,name:"כלל פוליסה S&P500",m:"כלל",cat:"פוליסת ביטוח",track:"S&P500",r1y:2.07,r3y:51.38,r5y:76.66,rYTD:-1.68,r1m:0.26},
+  {id:3203,name:"הראל פוליסה S&P500",m:"הראל",cat:"פוליסת ביטוח",track:"S&P500",r1y:3.56,r3y:52.78,r5y:0,rYTD:-1.51,r1m:0.12},
+];
+
+// Compute rankings per cat+track
+const FUNDS=(()=>{
+  const groups={};
+  RAW.forEach(f=>{const k=f.cat+'|'+f.track;if(!groups[k])groups[k]=[];groups[k].push(f);});
+  const result=[];
+  Object.entries(groups).forEach(([k,funds])=>{
+    const sorted=[...funds].filter(f=>f.r1y>0).sort((a,b)=>b.r1y-a.r1y);
+    const total=sorted.length;
+    funds.forEach(f=>{
+      const ri=sorted.findIndex(s=>s.id===f.id);
+      const rank=ri>=0?ri+1:total+1;
+      result.push({...f,rank,total,topRet1y:sorted[0]?sorted[0].r1y:f.r1y,topRet3y:sorted[0]?sorted[0].r3y:f.r3y});
+    });
+  });
+  return result;
+})();
+
+const CATEGORIES=[...new Set(FUNDS.map(f=>f.cat))];
+const COLORS=['#2563eb','#16a34a','#d97706','#9333ea','#0891b2','#e11d48','#b45309','#059669','#7c3aed','#dc2626'];
+
+let portfolio=new Set(JSON.parse(localStorage.getItem('gn_portfolio')||'[]'));
+let favorites=new Set(JSON.parse(localStorage.getItem('gn_favorites')||'[]'));
+let notes=JSON.parse(localStorage.getItem('gn_notes')||'{}');
+let activeCat='all';
+let chartPeriod='1y';
+let chartInstance=null;
+
+// ── Gist sync ──────────────────────────────────────────────────────────────
+function getGhToken(){return localStorage.getItem('gn_gh_token')||'';}
+function getGistId(){return localStorage.getItem('gn_gist_id')||'';}
+
+function setSyncStatus(msg,ok){
+  const el=document.getElementById('sync-status');
+  if(el){el.textContent=msg;el.style.color=ok===false?'var(--red)':ok===true?'var(--green)':'var(--text3)';}
+  const dot=document.getElementById('sync-dot');
+  if(dot)dot.style.background=ok===false?'var(--red)':ok===true?'var(--green)':'var(--gold)';
+}
+
+function getDataBundle(){
+  return {portfolio:[...portfolio],favorites:[...favorites],notes,savedAt:new Date().toISOString()};
+}
+
+function applyDataBundle(d){
+  if(!d)return;
+  portfolio=new Set(d.portfolio||[]);
+  favorites=new Set(d.favorites||[]);
+  notes=d.notes||{};
+  localStorage.setItem('gn_portfolio',JSON.stringify([...portfolio]));
+  localStorage.setItem('gn_favorites',JSON.stringify([...favorites]));
+  localStorage.setItem('gn_notes',JSON.stringify(notes));
+  const t=new Date().toLocaleString('he-IL');
+  localStorage.setItem('gn_lastUpdated',t);
+  document.getElementById('last-update-time').textContent=t;
+  renderList();updateMetrics();updateChart();updateCompare();
+  updateSettingsStatus();
+}
+
+async function connectGist(){
+  const token=document.getElementById('gh-token').value.trim();
+  const gistIdInput=document.getElementById('gh-gist-id').value.trim();
+  if(!token){setSyncStatus('נא להכניס GitHub Token',false);return;}
+  setSyncStatus('מתחבר...',null);
+  try{
+    let gistId=gistIdInput;
+    if(!gistId){
+      // Create new gist
+      const res=await fetch('https://api.github.com/gists',{
+        method:'POST',
+        headers:{'Authorization':'token '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({description:'gemel-dashboard data',public:false,files:{'gemel-data.json':{content:JSON.stringify(getDataBundle(),null,2)}}})
+      });
+      if(!res.ok)throw new Error('יצירת Gist נכשלה: '+res.status);
+      const data=await res.json();
+      gistId=data.id;
+      setSyncStatus('✓ Gist נוצר בהצלחה! ID: '+gistId,true);
+    } else {
+      // Test existing gist
+      const res=await fetch('https://api.github.com/gists/'+gistId,{headers:{'Authorization':'token '+token}});
+      if(!res.ok)throw new Error('Gist לא נמצא: '+res.status);
+      setSyncStatus('✓ מחובר ל-Gist קיים',true);
+    }
+    localStorage.setItem('gn_gh_token',token);
+    localStorage.setItem('gn_gist_id',gistId);
+    document.getElementById('gh-gist-id').value=gistId;
+    updateSettingsStatus();
+    toast('מחובר ל-GitHub Gist ✓');
+  }catch(e){setSyncStatus('שגיאה: '+e.message,false);}
+}
+
+async function syncToGist(){
+  const token=getGhToken(),gistId=getGistId();
+  if(!token||!gistId){setSyncStatus('נא להתחבר תחילה',false);toast('נא להגדיר Gist בהגדרות');return;}
+  setSyncStatus('שומר...',null);
+  try{
+    const res=await fetch('https://api.github.com/gists/'+gistId,{
+      method:'PATCH',
+      headers:{'Authorization':'token '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({files:{'gemel-data.json':{content:JSON.stringify(getDataBundle(),null,2)}}})
+    });
+    if(!res.ok)throw new Error(res.status);
+    setSyncStatus('✓ נשמר ב-Gist '+new Date().toLocaleTimeString('he-IL'),true);
+    toast('נשמר ב-GitHub ✓');
+    updateSettingsStatus();
+  }catch(e){setSyncStatus('שגיאת שמירה: '+e.message,false);toast('שגיאת שמירה');}
+}
+
+async function syncFromGist(){
+  const token=getGhToken(),gistId=getGistId();
+  if(!token||!gistId){setSyncStatus('נא להתחבר תחילה',false);toast('נא להגדיר Gist בהגדרות');return;}
+  setSyncStatus('טוען...',null);
+  try{
+    const res=await fetch('https://api.github.com/gists/'+gistId,{headers:{'Authorization':'token '+token}});
+    if(!res.ok)throw new Error(res.status);
+    const gist=await res.json();
+    const raw=gist.files['gemel-data.json']?.content;
+    if(!raw)throw new Error('קובץ לא נמצא ב-Gist');
+    applyDataBundle(JSON.parse(raw));
+    setSyncStatus('✓ נטען מ-Gist '+new Date().toLocaleTimeString('he-IL'),true);
+    toast('נטען מ-GitHub ✓');
+  }catch(e){setSyncStatus('שגיאת טעינה: '+e.message,false);toast('שגיאת טעינה');}
+}
+
+function exportData(){
+  const blob=new Blob([JSON.stringify(getDataBundle(),null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='gemel-data.json';a.click();
+}
+
+function importData(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{try{applyDataBundle(JSON.parse(ev.target.result));toast('יובא בהצלחה ✓');}catch{toast('קובץ לא תקין');}};
+  reader.readAsText(file);
+}
+
+function updateSettingsStatus(){
+  const gistId=getGistId();
+  const el=document.getElementById('st-portfolio');if(el)el.textContent=portfolio.size;
+  const el2=document.getElementById('st-favorites');if(el2)el2.textContent=favorites.size;
+  const el3=document.getElementById('st-gist');if(el3)el3.textContent=gistId||'לא מחובר';
+  const el4=document.getElementById('st-synced');if(el4)el4.textContent=localStorage.getItem('gn_lastUpdated')||'—';
+  const link=document.getElementById('st-gist-link');
+  if(link){if(gistId){link.href='https://gist.github.com/'+gistId;link.style.display='inline';}else{link.style.display='none';}}
+  // Pre-fill token/gist fields if saved
+  const ti=document.getElementById('gh-token');if(ti&&getGhToken())ti.value=getGhToken();
+  const gi=document.getElementById('gh-gist-id');if(gi&&gistId)gi.value=gistId;
+}
+
+// ── Save (local + auto-sync to gist) ──────────────────────────────────────
+function save(){
+  localStorage.setItem('gn_portfolio',JSON.stringify([...portfolio]));
+  localStorage.setItem('gn_favorites',JSON.stringify([...favorites]));
+  localStorage.setItem('gn_notes',JSON.stringify(notes));
+  const t=new Date().toLocaleString('he-IL');
+  localStorage.setItem('gn_lastUpdated',t);
+  document.getElementById('last-update-time').textContent=t;
+  // Auto-sync to Gist if connected
+  if(getGhToken()&&getGistId())syncToGist();
+}
+
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2500);}
+function showPage(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById('page-'+id).classList.add('active');btn.classList.add('active');if(id==='favorites')renderFavorites();if(id==='settings')updateSettingsStatus();}
+
+function init(){
+  const saved=localStorage.getItem('gn_lastUpdated');
+  document.getElementById('last-update-time').textContent=saved||'לא נשמר עדיין';
+  if(getGistId())setSyncStatus('Gist מחובר',true);
+  const pills=document.getElementById('cat-pills');
+  pills.innerHTML=`<button class="pill active" onclick="setCat('all',this)">הכל (${FUNDS.length})</button>`+
+    CATEGORIES.map(c=>`<button class="pill" onclick="setCat('${c}',this)">${c} (${FUNDS.filter(f=>f.cat===c).length})</button>`).join('');
+  renderList();updateMetrics();updateChart();updateCompare();
+}
+
+function setCat(cat,btn){activeCat=cat;document.querySelectorAll('#cat-pills .pill').forEach(p=>p.classList.remove('active'));btn.classList.add('active');renderList();updateCompare();updateChart();}
+
+function renderList(){
+  const q=document.getElementById('search').value.trim().toLowerCase();
+  const filtered=FUNDS.filter(f=>(activeCat==='all'||f.cat===activeCat)&&(!q||f.name.includes(q)||f.m.includes(q)||f.track.includes(q)));
+  document.getElementById('fund-count-badge').textContent=filtered.length+' קרנות';
+  document.getElementById('fund-list').innerHTML=filtered.map(f=>{
+    const inPort=portfolio.has(f.id),isFav=favorites.has(f.id);
+    const sign=f.r1y>=0?'+':'',cls=f.r1y>=0?'pos':'neg';
+    const rb=f.rank===1?`<span class="rank-badge rank-1">מוביל</span>`:f.rank<=Math.ceil(f.total*0.25)?`<span class="rank-badge rank-top">#${f.rank}</span>`:'';
+    return `<div class="fund-row${inPort?' in-portfolio':''}${isFav?' is-favorite':''}" onclick="togglePortfolio(${f.id})">
+      <div class="chk">${inPort?'✓':''}</div>
+      <div class="fund-info">
+        <div class="fund-name">${f.name}</div>
+        <div class="fund-meta"><span>${f.cat}</span><span>·</span><span>${f.track}</span>${rb}</div>
+      </div>
+      <div class="fund-ret ${cls}">${sign}${f.r1y.toFixed(1)}%</div>
+      <button class="star-btn${isFav?' starred':''}" onclick="event.stopPropagation();toggleFav(${f.id})" title="מועדפים">★</button>
+    </div>`;
+  }).join('')||`<div style="text-align:center;padding:24px;color:var(--text3);">לא נמצאו קרנות</div>`;
+}
+
+function togglePortfolio(id){if(portfolio.has(id)){portfolio.delete(id);toast('הוסר מהתיק');}else{portfolio.add(id);toast('נוסף לתיק ✓');}save();renderList();updateMetrics();updateChart();updateCompare();}
+function toggleFav(id){if(favorites.has(id)){favorites.delete(id);toast('הוסר ממועדפים');}else{favorites.add(id);toast('נוסף למועדפים ⭐');}save();renderList();updateMetrics();}
+
+function updateMetrics(){
+  const sel=FUNDS.filter(f=>portfolio.has(f.id));
+  document.getElementById('m-count').textContent=sel.length;
+  document.getElementById('m-favs').textContent=favorites.size;
+  if(!sel.length){['m-1y','m-3y','m-best'].forEach(id=>{const el=document.getElementById(id);el.textContent='—';el.className='val neutral';});document.getElementById('m-best-r').textContent='';document.getElementById('m-1y-vs').textContent='בחר קרנות';document.getElementById('m-3y-vs').textContent='';return;}
+  const avg1y=sel.reduce((a,f)=>a+f.r1y,0)/sel.length;
+  const avg3y=sel.reduce((a,f)=>a+f.r3y,0)/sel.length;
+  const best=sel.reduce((a,f)=>f.r1y>a.r1y?f:a);
+  const vs=avg1y-sel.reduce((a,f)=>a+f.topRet1y,0)/sel.length;
+  const el1y=document.getElementById('m-1y');el1y.textContent=(avg1y>=0?'+':'')+avg1y.toFixed(1)+'%';el1y.className='val '+(avg1y>=0?'pos':'neg');
+  const vsEl=document.getElementById('m-1y-vs');vsEl.textContent=(vs>=0?'+':'')+vs.toFixed(1)+'% ממוביל';vsEl.style.color=vs>=0?'var(--green)':'var(--red)';
+  const el3y=document.getElementById('m-3y');el3y.textContent=(avg3y>=0?'+':'')+avg3y.toFixed(1)+'%';el3y.className='val '+(avg3y>=0?'pos':'neg');
+  document.getElementById('m-best').textContent=best.m;document.getElementById('m-best-r').textContent='+'+best.r1y.toFixed(1)+'% (1Y)';
+}
+
+function setPeriod(p,btn){chartPeriod=p;document.querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');updateChart();}
+
+function generateSeries(fund,period){
+  const pts=period==='1y'?12:period==='3y'?36:60;
+  const totalRet=period==='1y'?fund.r1y:period==='3y'?fund.r3y:fund.r5y;
+  if(!totalRet)return Array(pts+1).fill(100);
+  const seed=fund.id*13.7;let val=100;
+  return Array.from({length:pts+1},(_,i)=>{if(i===0)return 100;const n=Math.sin(seed*i)*1.5+Math.cos(seed*i*0.6)*1.0;val+=(totalRet/pts)+n;return Math.round(val*10)/10;});
+}
+
+function updateChart(){
+  const sel=FUNDS.filter(f=>portfolio.has(f.id));
+  const pts=chartPeriod==='1y'?12:chartPeriod==='3y'?36:60;
+  const now=new Date(2026,1,1);
+  const labels=Array.from({length:pts+1},(_,i)=>{const d=new Date(now);d.setMonth(d.getMonth()-(pts-i));return d.toLocaleDateString('he-IL',{month:'short',year:'2-digit'});});
+  const datasets=sel.map((f,i)=>({label:f.name,data:generateSeries(f,chartPeriod),borderColor:COLORS[i%COLORS.length],backgroundColor:'transparent',borderWidth:2,pointRadius:0,tension:0.35,borderDash:[]}));
+  // Leader = best 1Y in active category filter
+  const chartPool = activeCat==='all' ? FUNDS : FUNDS.filter(f=>f.cat===activeCat);
+  const chartLeader = chartPool.reduce((best,f)=>f.r1y>best.r1y?f:best, chartPool[0]);
+  if(!portfolio.has(chartLeader.id)){
+    datasets.push({label:chartLeader.name+' (מוביל)',data:generateSeries(chartLeader,chartPeriod),borderColor:'#b45309',backgroundColor:'transparent',borderWidth:1.5,pointRadius:0,tension:0.35,borderDash:[6,3]});
+  }
+  if(!datasets.length)datasets.push({label:'אין קרנות בתיק',data:Array(pts+1).fill(100),borderColor:'#ccc',backgroundColor:'transparent',borderWidth:1,pointRadius:0});
+  const legendHTML=sel.map((f,i)=>`<div class="legend-item"><div class="legend-dot" style="background:${COLORS[i%COLORS.length]}"></div><span>${f.name}</span></div>`).join('');
+  const leaderLegendItem=!portfolio.has(chartLeader.id)?`<div class="legend-item"><div class="legend-dot" style="background:#b45309;opacity:0.7;"></div><span style="color:var(--text3)">${chartLeader.name} (מוביל)</span></div>`:'';
+  document.getElementById('chart-legend').innerHTML=legendHTML+leaderLegendItem;
+  if(chartInstance)chartInstance.destroy();
+  chartInstance=new Chart(document.getElementById('perfChart'),{type:'line',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,backgroundColor:'#fff',borderColor:'rgba(0,0,0,0.12)',borderWidth:1,titleColor:'#5a5a56',bodyColor:'#1a1a18',callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}`}}},scales:{x:{ticks:{color:'#9a9a96',font:{size:12},maxTicksLimit:8},grid:{color:'rgba(0,0,0,0.05)'}},y:{ticks:{color:'#9a9a96',font:{size:12},callback:v=>v.toFixed(0)},grid:{color:'rgba(0,0,0,0.05)'}}},interaction:{mode:'nearest',axis:'x',intersect:false}}});
+}
+
+function updateCompare(){
+  const tbody=document.getElementById('compare-body');
+  const sel=FUNDS.filter(f=>portfolio.has(f.id));
+
+  // Leader = best 1Y in the currently active category filter (or all funds if 'all')
+  const pool = activeCat==='all' ? FUNDS : FUNDS.filter(f=>f.cat===activeCat);
+  const leader = pool.reduce((best,f)=>f.r1y>best.r1y?f:best, pool[0]);
+
+  // Portfolio funds in view (matching active category filter), excluding leader
+  const selInView = sel.filter(f=>(activeCat==='all'||f.cat===activeCat) && f.id!==leader.id);
+
+  const shown=[
+    {...leader, _isLeader:true},
+    ...selInView.map(f=>({...f,_isLeader:false}))
+  ];
+
+  tbody.innerHTML=shown.map(f=>{
+    const inPort=portfolio.has(f.id);
+    const pct=f.total>1?Math.round((1-(f.rank-1)/(f.total-1))*100):100;
+    const fillColor=f._isLeader?'#16a34a':f.rank<=Math.ceil(f.total*0.25)?'#2563eb':f.rank<=f.total*0.5?'#d97706':'#dc2626';
+    const badge=f._isLeader
+      ?`<span style="font-size:12px;background:rgba(180,83,9,0.1);color:var(--gold);padding:2px 7px;border-radius:3px;font-family:var(--mono);margin-left:5px;">★ מוביל</span>`
+      :`<span style="font-size:12px;background:rgba(37,99,235,0.1);color:var(--blue);padding:2px 7px;border-radius:3px;font-family:var(--mono);margin-left:5px;">תיק</span>`;
+    const removeBtn=f._isLeader
+      ?`<td style="text-align:center;font-size:11px;color:${inPort?'var(--green)':'var(--text3)'};font-family:var(--mono);">${inPort?'✓ בתיק':'—'}</td>`
+      :`<td><button onclick="removeFromCompare(${f.id})" title="הסר מהתיק" style="width:22px;height:22px;border-radius:4px;border:1px solid var(--border);background:transparent;cursor:pointer;color:var(--text3);font-size:14px;display:flex;align-items:center;justify-content:center;transition:all 0.12s;" onmouseover="this.style.borderColor='var(--red)';this.style.color='var(--red)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">×</button></td>`;
+    const rowBg=f._isLeader?' style="background:rgba(180,83,9,0.04);"':'';
+    return `<tr${rowBg}><td><div style="display:flex;align-items:center;">${badge}<span style="font-size:14px;">${f.name}</span></div></td><td style="font-size:13px;color:var(--text3);font-family:var(--mono);">${f.cat}</td><td style="font-size:13px;color:var(--text3);">${f.track}</td><td><span class="${f.r1y>=0?'pos':'neg'}" style="font-family:var(--mono);font-weight:600;">${f.r1y>=0?'+':''}${f.r1y.toFixed(1)}%</span></td><td><span class="${f.r3y>0?'pos':'neg'}" style="font-family:var(--mono);">${f.r3y>0?'+':''}${f.r3y.toFixed(1)}%</span></td><td><div style="font-size:13px;color:var(--text3);font-family:var(--mono);">#${f.rank}/${f.total}</div><div class="rank-bar"><div class="rank-fill" style="width:${pct}%;background:${fillColor};"></div></div></td>${removeBtn}</tr>`;
+  }).join('') + (selInView.length===0?`<tr><td colspan="7" style="text-align:center;padding:16px;color:var(--text3);font-size:13px;">בחר קרנות מהרשימה כדי להוסיפן לתיק</td></tr>`:'');
+}
+
+function removeFromCompare(id){portfolio.delete(id);save();renderList();updateMetrics();updateChart();updateCompare();toast('הוסר מהתיק');}
+
+function renderFavorites(){
+  const grid=document.getElementById('fav-grid');
+  const favFunds=FUNDS.filter(f=>favorites.has(f.id));
+  if(!favFunds.length){grid.innerHTML=`<div class="fav-empty"><div class="big">⭐</div><div>אין קרנות מועדפות עדיין</div><div style="margin-top:8px;font-size:14px;color:var(--text3);">לחץ על ★ ליד כל קרן בדשבורד</div></div>`;return;}
+  grid.innerHTML=favFunds.map(f=>{
+    const inPort=portfolio.has(f.id),note=notes[f.id]||'';
+    const fmt=(v,p)=>v>0?(p?'+':'')+v.toFixed(1)+'%':(v<0?v.toFixed(1)+'%':'—');
+    return `<div class="fav-card${inPort?' in-portfolio':''}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
+        <div class="fav-card-name">${f.name}</div>
+        <button class="star-btn starred" onclick="toggleFav(${f.id});renderFavorites();">★</button>
+      </div>
+      <div class="fav-card-cat">${f.cat} · ${f.track} · #${f.rank}/${f.total}</div>
+      <div class="fav-returns">
+        <div class="fav-ret"><div class="r-label">1M</div><div class="r-val ${f.r1m>=0?'pos':'neg'}">${fmt(f.r1m,true)}</div></div>
+        <div class="fav-ret"><div class="r-label">YTD</div><div class="r-val ${f.rYTD>=0?'pos':'neg'}">${fmt(f.rYTD,true)}</div></div>
+        <div class="fav-ret"><div class="r-label">1Y</div><div class="r-val ${f.r1y>=0?'pos':'neg'}">${fmt(f.r1y,true)}</div></div>
+        <div class="fav-ret"><div class="r-label">3Y</div><div class="r-val ${f.r3y>0?'pos':'neg'}">${fmt(f.r3y,true)}</div></div>
+      </div>
+      <textarea class="note-area" rows="2" placeholder="הערות אישיות..." onchange="saveNote(${f.id},this.value)">${note}</textarea>
+      <div class="fav-actions">
+        <button class="btn-sm${inPort?'':' primary'}" onclick="${inPort?'portfolio.delete('+f.id+')':'portfolio.add('+f.id+')'};save();updateMetrics();updateChart();updateCompare();renderList();renderFavorites();">${inPort?'הסר מהתיק':'הוסף לתיק'}</button>
+        <a href="https://www.gemel-net.co.il" target="_blank" class="btn-sm" style="display:flex;align-items:center;justify-content:center;">gemel-net ↗</a>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function saveNote(id,val){notes[id]=val;save();}
+function addAllFavsToPortfolio(){favorites.forEach(id=>portfolio.add(id));save();renderList();updateMetrics();updateChart();updateCompare();renderFavorites();toast('כל המועדפים נוספו לתיק ✓');}
+function clearFavorites(){if(!confirm('האם למחוק את כל המועדפים?'))return;favorites.clear();save();renderList();updateMetrics();renderFavorites();toast('המועדפים נוקו');}
+
+init();
+</script>
+</body>
+</html>
